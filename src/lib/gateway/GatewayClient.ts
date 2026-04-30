@@ -455,7 +455,7 @@ const WEBCHAT_SESSION_MUTATION_HINT_RE = /use chat\.send for session-scoped upda
 
 export const isWebchatSessionMutationBlockedError = (error: unknown): boolean => {
   if (!(error instanceof GatewayResponseError)) return false;
-  if (error.code.trim().toUpperCase() !== "INVALID_REQUEST") return false;
+  if ((error.code ?? "").trim().toUpperCase() !== "INVALID_REQUEST") return false;
   const message = error.message.trim();
   if (!message) return false;
   return (
@@ -557,7 +557,7 @@ const requiresDeviceIdentityHint =
   "This gateway rejected the client as a control UI without device identity. For remote OpenClaw/Tailscale connections, update to the latest Claw3D build and approve the device pairing on the gateway host.";
 
 const isGatewayProtocolMismatchError = (error: GatewayResponseError) => {
-  if (error.code.trim().toUpperCase() !== "INVALID_REQUEST") return false;
+  if ((error.code ?? "").trim().toUpperCase() !== "INVALID_REQUEST") return false;
   const message = error.message.trim();
   if (!message) return false;
   return /minProtocol|maxProtocol/i.test(message);

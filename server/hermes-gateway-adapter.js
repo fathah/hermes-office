@@ -1,4 +1,6 @@
 "use strict";
+const _fs = require("fs");
+const _path = require("path");
 
 /**
  * Hermes Gateway Adapter — with multi-agent orchestration
@@ -61,7 +63,9 @@ const HERMES_API_KEY = process.env.HERMES_API_KEY || "";
 const ADAPTER_PORT = parseInt(process.env.HERMES_ADAPTER_PORT || "18789", 10);
 const HERMES_MODEL = process.env.HERMES_MODEL || "hermes";
 const HERMES_AGENT_NAME = process.env.HERMES_AGENT_NAME || "Hermes";
+const HERMES_AGENT_ROLE = process.env.HERMES_AGENT_ROLE || "Orchestrator";
 const HOME = process.env.HOME || "/tmp";
+const HERMES_HOME = process.env.HERMES_HOME || (HOME + "/.hermes");
 
 const AGENT_ID = "hermes";
 const MAIN_KEY = "main";
@@ -226,11 +230,112 @@ const agentRegistry = new Map([
     id: AGENT_ID,
     name: HERMES_AGENT_NAME,
     workspace: `${HOME}/.hermes/workspace-hermes`,
-    role: "Orchestrator",
+    role: HERMES_AGENT_ROLE,
     systemPrompt: ORCHESTRATOR_SYSTEM_PROMPT,
     settings: { wipe: false, continuity: true, model: HERMES_MODEL },
   }],
 ]);
+
+
+// ---------------------------------------------------------------------------
+// Persistent agent registry — load from ~/.hermes/agents-registry.json
+// ---------------------------------------------------------------------------
+const AGENTS_REGISTRY_FILE = _path.join(HERMES_HOME, "agents-registry.json");
+(function loadAgentRegistry() {
+  try {
+    const data = JSON.parse(_fs.readFileSync(AGENTS_REGISTRY_FILE, "utf8"));
+    for (const [id, agent] of Object.entries(data)) {
+      if (!agentRegistry.has(id)) {
+        agentRegistry.set(id, {
+          id: agent.id,
+          name: agent.name,
+          workspace: agent.workspace || (HERMES_HOME + "/agents/" + id),
+          role: agent.role || "",
+          systemPrompt: "You are " + agent.name + ".",
+          settings: agent.settings || { wipe: false, continuity: true, model: HERMES_MODEL },
+        });
+      }
+    }
+    console.log("[hermes-adapter] Loaded " + agentRegistry.size + " agents from registry");
+  } catch(e) {
+    console.log("[hermes-adapter] No agent registry found, using defaults");
+  }
+})();
+function saveAgentRegistry() {
+  const data = {};
+  for (const [id, agent] of agentRegistry.entries()) {
+    data[id] = { id: agent.id, name: agent.name, workspace: agent.workspace, role: agent.role, settings: agent.settings };
+  }
+  try { _fs.writeFileSync(AGENTS_REGISTRY_FILE, JSON.stringify(data, null, 2), "utf8"); } catch(e) {}
+}
+
+
+// ---------------------------------------------------------------------------
+// Supabase Task Bridge — Kanban Board Integration
+// ---------------------------------------------------------------------------
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || "";
+
+// Status-Mapping: Supabase → Claw3D
+function toKanbanStatus(s) {
+  if (s === "pending_approval") return "review";
+  if (s === "backlog") return "todo";
+  return s || "todo";
+}
+// Status-Mapping: Claw3D → Supabase
+function toSupabaseStatus(s) {
+  if (s === "review") return "pending_approval";
+  return s || "todo";
+}
+
+function supabaseFetch(method, path, body) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(SUPABASE_URL + path);
+    const data = body ? JSON.stringify(body) : null;
+    const opts = {
+      method,
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Prefer": method === "POST" ? "return=representation" : "return=representation",
+      },
+    };
+    const lib = require(url.protocol === "https:" ? "https" : "http");
+    const req = lib.request(url, opts, (res) => {
+      let raw = "";
+      res.on("data", (c) => raw += c);
+      res.on("end", () => {
+        try { resolve(JSON.parse(raw)); } catch(e) { resolve(raw); }
+      });
+    });
+    req.on("error", reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+function taskToCard(t) {
+  return {
+    id: t.id,
+    title: t.title || t.task || "(kein Titel)",
+    description: t.description || t.result_output || null,
+    status: toKanbanStatus(t.status),
+    assignedAgentId: t.assignee || null,
+    source: "external",
+    sourceEventId: t.app_slug || null,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    lastActivityAt: t.updated_at,
+    notes: (t.result_output || t.description) ? [t.result_output || t.description] : [],
+    archived: t.status === "done",
+    channel: t.app_slug || "aigency",
+    externalThreadId: null,
+    playbookJobId: null,
+    runId: null,
+  };
+}
 
 // Set of all active sendEvent functions (one per connected WS client)
 /** @type {Set<(frame: object) => void>} */
@@ -851,6 +956,7 @@ async function handleMethod(method, params, id, sendEvent) {
         role: "", systemPrompt: `You are ${agentName}.`,
         settings: { wipe: false, continuity: true, model: HERMES_MODEL },
       });
+      saveAgentRegistry();
       return resOk(id, { agentId: newId, name: agentName, workspace });
     }
 
@@ -875,14 +981,38 @@ async function handleMethod(method, params, id, sendEvent) {
     }
 
     case "agents.files.get": {
-      const key = `${p.agentId || AGENT_ID}/${p.name || ""}`;
-      const content = agentFiles.get(key);
-      return resOk(id, { file: content !== undefined ? { content } : { missing: true } });
+      const fileName = p.name || "";
+      const key = (p.agentId || AGENT_ID) + "/" + fileName;
+      if (agentFiles.has(key)) return resOk(id, { file: { content: agentFiles.get(key) } });
+      const _allowedFiles = ["SOUL.md", "AGENTS.md", "USER.md", "TOOLS.md"];
+      if (_allowedFiles.includes(fileName)) {
+        // Per-agent file first, then root HERMES_HOME
+        const agentDir = _path.join(HERMES_HOME, "agents", (p.agentId || AGENT_ID));
+        const agentFp = _path.join(agentDir, fileName);
+        const rootFp = _path.join(HERMES_HOME, fileName);
+        try { return resOk(id, { file: { content: _fs.readFileSync(agentFp, "utf8") } }); } catch(e) {}
+        try { return resOk(id, { file: { content: _fs.readFileSync(rootFp, "utf8") } }); } catch(e) {}
+      }
+      return resOk(id, { file: { missing: true } });
     }
 
     case "agents.files.set": {
-      const key = `${p.agentId || AGENT_ID}/${p.name || ""}`;
-      agentFiles.set(key, typeof p.content === "string" ? p.content : "");
+      const fileName = p.name || "";
+      const key = (p.agentId || AGENT_ID) + "/" + fileName;
+      const content = typeof p.content === "string" ? p.content : "";
+      agentFiles.set(key, content);
+      const _allowedFiles = ["SOUL.md", "AGENTS.md", "USER.md", "TOOLS.md"];
+      if (_allowedFiles.includes(fileName)) {
+        const agentId = p.agentId || AGENT_ID;
+        const savePath = agentId === AGENT_ID
+          ? _path.join(HERMES_HOME, fileName)
+          : _path.join(HERMES_HOME, "agents", agentId, fileName);
+        try {
+          _fs.mkdirSync(_path.dirname(savePath), { recursive: true });
+          _fs.writeFileSync(savePath, content, "utf8");
+          console.log("[hermes-adapter] Saved " + fileName + " for " + agentId);
+        } catch(e) { console.error("[hermes-adapter] write failed:", e.message); }
+      }
       return resOk(id, {});
     }
 
@@ -1086,8 +1216,34 @@ async function handleMethod(method, params, id, sendEvent) {
 
     // --- Skills & models ----------------------------------------------------
 
-    case "skills.status":
-      return resOk(id, { skills: [] });
+    case "skills.status": {
+      // Return synthetic task-manager entry as installed/eligible so the
+      // Office UI's Kanban panel works. Real skills.* live in OpenClaw config,
+      // but the UI only needs an eligible status entry to unlock the kanban.
+      return resOk(id, {
+        workspaceDir: (process.env.HOME || "") + "/.openclaw/workspace",
+        managedSkillsDir: (process.env.HOME || "") + "/.openclaw/workspace/skills",
+        skills: [
+          {
+            name: "task-manager",
+            description: "Capture actionable user requests as persistent tasks (synthetic entry — backed by Supabase tasks table via this adapter).",
+            source: "openclaw-workspace",
+            bundled: false,
+            filePath: (process.env.HOME || "") + "/.openclaw/workspace/task-manager/SKILL.md",
+            baseDir: (process.env.HOME || "") + "/.openclaw/workspace/task-manager",
+            skillKey: "task-manager",
+            always: true,
+            disabled: false,
+            blockedByAllowlist: false,
+            eligible: true,
+            requirements: { bins: [], anyBins: [], env: [], config: [], os: [] },
+            missing:      { bins: [], anyBins: [], env: [], config: [], os: [] },
+            configChecks: [],
+            install: [],
+          },
+        ],
+      });
+    }
 
     case "models.list":
       try {
@@ -1102,8 +1258,64 @@ async function handleMethod(method, params, id, sendEvent) {
         return resOk(id, { models: [{ id: HERMES_MODEL, name: HERMES_MODEL }] });
       }
 
-    case "tasks.list":
-      return resOk(id, { tasks: [] });
+    case "tasks.list": {
+      try {
+        const incArchived = p.includeArchived !== false;
+        let qs = "/rest/v1/tasks?select=*&order=created_at.asc";
+        if (!incArchived) qs += "&status=neq.done";
+        const rows = await supabaseFetch("GET", qs, null);
+        const tasks = Array.isArray(rows) ? rows.map(taskToCard) : [];
+        return resOk(id, { tasks });
+      } catch(e) {
+        console.error("[tasks.list] Supabase error:", e.message);
+        return resOk(id, { tasks: [] });
+      }
+    }
+
+    case "tasks.create": {
+      try {
+        const body = {
+          task: (p.title || "Neuer Task"),
+          result_output: p.description || null,
+          status: toSupabaseStatus(p.status || "todo"),
+          assignee: p.assignedAgentId || "hannes",
+          app_slug: p.channel || "aigency",
+        };
+        const rows = await supabaseFetch("POST", "/rest/v1/tasks", body);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        return resOk(id, taskToCard(row || { id: "tmp-" + Date.now(), ...body, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }));
+      } catch(e) {
+        console.error("[tasks.create] Supabase error:", e.message);
+        return resErr(id, "TASK_CREATE_FAILED", String(e.message));
+      }
+    }
+    case "tasks.update": {
+      try {
+        const taskId = p.id;
+        if (!taskId) return resErr(id, "INVALID_REQUEST", "id required");
+        const patch = {};
+        if (p.title !== undefined) patch.task = p.title;
+        if (p.description !== undefined) patch.result_output = p.description;
+        if (p.status !== undefined) patch.status = toSupabaseStatus(p.status);
+        if (p.assignedAgentId !== undefined) patch.assignee = p.assignedAgentId;
+        if (p.channel !== undefined) patch.app_slug = p.channel;
+        const rows = await supabaseFetch("PATCH", "/rest/v1/tasks?id=eq." + taskId, patch);
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        return resOk(id, taskToCard(row || { id: taskId, ...patch, created_at: "", updated_at: new Date().toISOString() }));
+      } catch(e) {
+        return resErr(id, "TASK_UPDATE_FAILED", String(e.message));
+      }
+    }
+    case "tasks.delete": {
+      try {
+        const taskId = p.id;
+        if (!taskId) return resErr(id, "INVALID_REQUEST", "id required");
+        await supabaseFetch("PATCH", "/rest/v1/tasks?id=eq." + taskId, { status: "done" });
+        return resOk(id, { ok: true, removed: true });
+      } catch(e) {
+        return resErr(id, "TASK_DELETE_FAILED", String(e.message));
+      }
+    }
 
     // --- Cron jobs ----------------------------------------------------------
 
@@ -1173,6 +1385,97 @@ async function handleMethod(method, params, id, sendEvent) {
 // WebSocket server
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Supabase Realtime — live task push to all Claw3D clients
+// ---------------------------------------------------------------------------
+function startSupabaseRealtime() {
+  const WS = require("ws");
+  const REALTIME_WS = SUPABASE_URL.replace("https://", "wss://") +
+    "/realtime/v1/websocket?apikey=" + SUPABASE_KEY + "&vsn=1.0.0";
+
+  let seq = Date.now();
+
+  function broadcastTask(eventName, record, oldRecord) {
+    const frame = {
+      type: "event",
+      event: eventName,
+      seq: seq++,
+      data: record ? taskToCard(record) : { id: (oldRecord || {}).id },
+    };
+    activeSendEventFns.forEach((fn) => {
+      try { fn(frame); } catch(e) {}
+    });
+    const tid = frame.data && frame.data.id ? frame.data.id : "";
+    console.log("[realtime] broadcast →", eventName, tid);
+  }
+
+  function connect() {
+    let pingTimer;
+    const ws = new WS(REALTIME_WS, {
+      headers: {
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+      },
+    });
+
+    ws.on("open", () => {
+      console.log("[realtime] ✓ Supabase Realtime connected — watching tasks table");
+      ws.send(JSON.stringify({
+        topic: "realtime:public:tasks",
+        event: "phx_join",
+        payload: {
+          config: {
+            broadcast: { ack: false },
+            presence: { key: "" },
+            postgres_changes: [{ event: "*", schema: "public", table: "tasks" }],
+          },
+          access_token: SUPABASE_KEY,
+        },
+        ref: "1",
+      }));
+      pingTimer = setInterval(() => {
+        if (ws.readyState === 1 /* OPEN */)
+          ws.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: null }));
+      }, 25000);
+    });
+
+    ws.on("message", (raw) => {
+      try {
+        const msg = JSON.parse(raw);
+        if (msg.event === "phx_reply") {
+          if (msg.payload && msg.payload.status === "ok") {
+            console.log("[realtime] ✓ Subscribed to tasks changes");
+          }
+          return;
+        }
+        // Supabase Realtime v2 format: event = "postgres_changes"
+        if (msg.event !== "postgres_changes") return;
+        const d = (msg.payload && msg.payload.data) || msg.payload || {};
+        const type = d.type;
+        const rec  = d.record;
+        const old  = d.old_record;
+        if (type === "INSERT")      broadcastTask("task_created",       rec,  null);
+        else if (type === "UPDATE") {
+          const statusChanged = old && rec && old.status !== rec.status;
+          broadcastTask(statusChanged ? "task_status_changed" : "task_updated", rec, old);
+        }
+        else if (type === "DELETE") broadcastTask("task_deleted", null, old || rec);
+      } catch(e) {
+        console.error("[realtime] parse error:", e.message);
+      }
+    });
+
+    ws.on("error",  (e) => console.error("[realtime] error:", e.message));
+    ws.on("close",  () => {
+      clearInterval(pingTimer);
+      console.log("[realtime] disconnected — reconnecting in 5s...");
+      setTimeout(connect, 5000);
+    });
+  }
+
+  connect();
+}
+
 function startAdapter() {
   const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/plain" });
@@ -1226,7 +1529,7 @@ function startAdapter() {
               "agents.files.get","agents.files.set",
               "exec.approvals.get","exec.approvals.set","exec.approval.resolve",
               "wake","skills.status","models.list",
-              "tasks.list",
+              "tasks.list","tasks.create","tasks.update","tasks.delete",
               "cron.list","cron.add","cron.remove","cron.patch","cron.run"],
               events: ["chat","presence","heartbeat","cron"] },
             snapshot: { health: { agents: allAgents, defaultAgentId: AGENT_ID },
@@ -1257,7 +1560,9 @@ function startAdapter() {
     });
   });
 
-  httpServer.listen(ADAPTER_PORT, "127.0.0.1", () => {
+
+
+  httpServer.listen(ADAPTER_PORT, "0.0.0.0", () => {
     console.log(`\n[hermes-adapter] ✓ Listening on ws://localhost:${ADAPTER_PORT}`);
     console.log(`[hermes-adapter] ✓ Forwarding to Hermes API at ${HERMES_API_URL}`);
     console.log(`[hermes-adapter] ✓ Model: ${HERMES_MODEL}`);
@@ -1277,3 +1582,4 @@ function startAdapter() {
 
 loadHistoryFromDisk();
 startAdapter();
+startSupabaseRealtime();

@@ -59,7 +59,7 @@ const trimOrUndefined = (value: string | null | undefined) => {
 
 export const isUnsupportedTaskGatewayError = (error: unknown): boolean => {
   if (!(error instanceof GatewayResponseError)) return false;
-  const code = error.code.trim().toUpperCase();
+  const code = (error.code ?? "").trim().toUpperCase();
   const message = error.message.trim().toLowerCase();
   if (code === "METHOD_NOT_FOUND" || code === "NOT_IMPLEMENTED") return true;
   if (code !== "INVALID_REQUEST" && code !== "NOT_FOUND") {

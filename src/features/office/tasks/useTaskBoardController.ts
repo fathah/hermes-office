@@ -1310,7 +1310,16 @@ export const useTaskBoardController = ({
     };
     for (const card of state.cards) {
       if (card.isArchived) continue;
-      grouped[card.status].push(card);
+      const bucket = grouped[card.status as keyof typeof grouped];
+      if (!bucket) {
+        // Unknown status (e.g. legacy 'pending_approval'/'backlog' from Supabase
+        // that bypassed the kanban status mapper). Drop into 'todo' so we don't
+        // crash the entire Office tab.
+        if (typeof console !== 'undefined') console.warn('[kanban] unknown card.status, bucketing as todo:', card.status, card.id);
+        grouped.todo.push(card);
+        continue;
+      }
+      bucket.push(card);
     }
     return grouped;
   }, [state.cards]);

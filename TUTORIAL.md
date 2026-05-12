@@ -154,9 +154,9 @@ On **Machine B**:
 ```bash
 git clone https://github.com/iamlukethedev/Claw3D.git claw3d
 cd claw3d
-npm install
+corepack pnpm install --frozen-lockfile
 cp .env.example .env
-npm run dev
+corepack pnpm run dev
 ```
 
 Then open:

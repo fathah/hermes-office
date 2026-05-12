@@ -15,9 +15,9 @@ Please use GitHub Issues for bugs, feature requests, and questions about planned
 ```bash
 git clone https://github.com/iamlukethedev/Claw3D.git
 cd claw3d
-npm install
+corepack pnpm install --frozen-lockfile
 cp .env.example .env
-npm run dev
+corepack pnpm run dev
 ```
 
 ## Support And Routing
@@ -26,12 +26,12 @@ npm run dev
 - Use `SECURITY.md` for sensitive security reports, and avoid posting exploit details in public issues.
 
 ## Testing
-- `npm run lint`
-- `npm run typecheck`
-- `npm run test`
-- `npm run e2e` (requires `npx playwright install`)
+- `corepack pnpm run lint`
+- `corepack pnpm run typecheck`
+- `corepack pnpm run test`
+- `corepack pnpm run e2e` (requires `npx playwright install`)
 
-If your change touches generated UX audit artifacts, clean them before committing with `npm run cleanup:ux-artifacts`.
+If your change touches generated UX audit artifacts, clean them before committing with `corepack pnpm run cleanup:ux-artifacts`.
 
 ## Pull requests
 - Keep PRs focused and small.
@@ -55,10 +55,10 @@ When filing an issue, please include:
 
 ## Testing
 - [ ] Not run (explain why)
-- [ ] `npm run lint`
-- [ ] `npm run typecheck`
-- [ ] `npm run test`
-- [ ] `npm run e2e`
+- [ ] `corepack pnpm run lint`
+- [ ] `corepack pnpm run typecheck`
+- [ ] `corepack pnpm run test`
+- [ ] `corepack pnpm run e2e`
 
 ## AI-assisted
 - [ ] AI-assisted (briefly describe what and include prompts/logs if helpful)

@@ -1,0 +1,9 @@
+packages:
+  - '.'
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - undici-types
+  - eslint-import-resolver-typescript
+  - semver

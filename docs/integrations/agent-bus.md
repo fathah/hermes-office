@@ -58,10 +58,10 @@ Agent Bus includes an **OpenClaw-compatible gateway** that speaks the same WebSo
 # Clone Agent Bus
 git clone https://github.com/emiliovos/agent-bus.git
 cd agent-bus
-npm install
+corepack pnpm install --frozen-lockfile
 
 # Start the hub and gateway
-npm run dev:all
+corepack pnpm run dev:all
 ```
 
 This starts:
@@ -178,7 +178,7 @@ interface AgentEvent {
 |---------|----------|-----------|
 | Cost | API tokens per inference | $0 (pure routing) |
 | Agents | LLM-powered | Event-driven (any source) |
-| Setup | Gateway + API keys | `npm install && npm run dev:all` |
+| Setup | Gateway + API keys | `corepack pnpm install --frozen-lockfile && corepack pnpm run dev:all` |
 | Chat interaction | Bidirectional | View-only (v1) |
 | Agent sources | OpenClaw agents only | Any (Claude Code, Gemini, cron, etc.) |
 

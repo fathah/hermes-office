@@ -94,9 +94,9 @@ Run from source:
 ```bash
 git clone <your-public-repo-url> claw3d
 cd claw3d
-npm install
+corepack pnpm install --frozen-lockfile
 cp .env.example .env
-npm run dev
+corepack pnpm run dev
 ```
 
 Then open `http://localhost:3000` and configure the gateway URL and token in Studio.
@@ -109,7 +109,7 @@ If you are integrating an orchestrator-backed runtime through the `custom`
 provider seam, start your runtime first, then start Claw3D:
 
 ```bash
-npm run dev
+corepack pnpm run dev
 ```
 
 Then open `http://localhost:3000`, choose `Custom backend`, and point the
@@ -136,8 +136,8 @@ the provider transport separate from the OpenClaw/Hermes gateway path.
 If you only want to see the office and agent interactions without installing OpenClaw or Hermes:
 
 ```bash
-npm run demo-gateway
-npm run dev
+corepack pnpm run demo-gateway
+corepack pnpm run dev
 ```
 
 Then connect Studio to:
@@ -154,8 +154,8 @@ In the connect screen, choose `Demo backend`, then connect.
 If you want to use Hermes instead of OpenClaw:
 
 ```bash
-npm run hermes-adapter
-npm run dev
+corepack pnpm run hermes-adapter
+corepack pnpm run dev
 ```
 
 See [`docs/hermes-gateway.md`](docs/hermes-gateway.md) for setup details and current scope.
@@ -183,7 +183,7 @@ This design keeps gateway settings persisted on the Studio host and lets Studio 
 
 ### Gateway local, Studio local
 
-1. Start Studio with `npm run dev`.
+1. Start Studio with `corepack pnpm run dev`.
 2. Open `http://localhost:3000`.
 3. Use `ws://localhost:18789` plus your OpenClaw gateway token.
 
@@ -240,7 +240,7 @@ Common environment variables:
 - `STUDIO_ACCESS_TOKEN` protects Studio when binding to a public host.
 - `UPSTREAM_ALLOWLIST` restricts which upstream gateway hosts Studio may proxy to. Set this in production.
 - `CUSTOM_RUNTIME_ALLOWLIST` restricts which hosts `/api/runtime/custom` may fetch. If unset, it falls back to `UPSTREAM_ALLOWLIST`.
-- `NEXT_PUBLIC_GATEWAY_URL` provides the default upstream gateway URL when Studio settings are empty. **Note:** this is a build-time variable — changes require `npm run build` to take effect.
+- `NEXT_PUBLIC_GATEWAY_URL` provides the default upstream gateway URL when Studio settings are empty. **Note:** this is a build-time variable — changes require `corepack pnpm run build` to take effect.
 - `CLAW3D_GATEWAY_URL` and `CLAW3D_GATEWAY_TOKEN` provide a runtime alternative to `NEXT_PUBLIC_GATEWAY_URL` that takes effect on server restart without a rebuild.
 - `CLAW3D_GATEWAY_ADAPTER_TYPE` can pair with `CLAW3D_GATEWAY_URL` to mark those runtime defaults as `openclaw`, `hermes`, `demo`, or `custom`.
 - If `CLAW3D_GATEWAY_URL` is not set, Studio can still surface local Hermes or demo adapter defaults from `HERMES_ADAPTER_PORT` / `DEMO_ADAPTER_PORT`.
@@ -253,17 +253,17 @@ See [`.env.example`](.env.example) for the full local development template.
 
 ## Scripts
 
-- `npm run dev` starts the Studio dev server.
-- `npm run hermes-adapter` starts the Hermes WebSocket adapter.
-- `npm run demo-gateway` starts the built-in mock gateway for demo mode.
-- `npm run build` builds the production Next.js app.
-- `npm run start` starts the production server.
-- `npm run lint` runs ESLint.
-- `npm run typecheck` runs TypeScript without emitting output.
-- `npm run test` runs unit tests with Vitest.
-- `npm run e2e` runs Playwright tests.
-- `npm run studio:setup` prepares common local Studio prerequisites.
-- `npm run smoke:dev-server` runs a basic dev-server smoke check.
+- `corepack pnpm run dev` starts the Studio dev server.
+- `corepack pnpm run hermes-adapter` starts the Hermes WebSocket adapter.
+- `corepack pnpm run demo-gateway` starts the built-in mock gateway for demo mode.
+- `corepack pnpm run build` builds the production Next.js app.
+- `corepack pnpm run start` starts the production server.
+- `corepack pnpm run lint` runs ESLint.
+- `corepack pnpm run typecheck` runs TypeScript without emitting output.
+- `corepack pnpm run test` runs unit tests with Vitest.
+- `corepack pnpm run e2e` runs Playwright tests.
+- `corepack pnpm run studio:setup` prepares common local Studio prerequisites.
+- `corepack pnpm run smoke:dev-server` runs a basic dev-server smoke check.
 
 ## Documentation
 
@@ -291,7 +291,7 @@ If the UI loads but Connect fails, the problem is usually on the Studio -> Gatew
 
 - Confirm the upstream URL and token in Studio settings.
 - `EPROTO` or `wrong version number` usually means `wss://` was used against a non-TLS endpoint.
-- `INVALID_REQUEST` errors mentioning `minProtocol` or `maxProtocol` usually mean the gateway is too old for Claw3D protocol v3. Upgrade OpenClaw, use the Hermes adapter, or run `npm run demo-gateway`.
+- `INVALID_REQUEST` errors mentioning `minProtocol` or `maxProtocol` usually mean the gateway is too old for Claw3D protocol v3. Upgrade OpenClaw, use the Hermes adapter, or run `corepack pnpm run demo-gateway`.
 - `401 Studio access token required` usually means `STUDIO_ACCESS_TOKEN` is enabled and the request is missing the expected `studio_access` cookie.
 - If `/api/runtime/custom` returns a blocked-host error in production, set `CUSTOM_RUNTIME_ALLOWLIST` or include the runtime host in `UPSTREAM_ALLOWLIST`.
 - Helpful proxy error codes include `studio.gateway_url_missing`, `studio.gateway_token_missing`, `studio.upstream_error`, and `studio.upstream_closed`.
@@ -328,7 +328,7 @@ For first-time SSH connections, Claw3D uses `StrictHostKeyChecking=accept-new` b
 
 ## Contributing
 
-Keep pull requests focused, run `npm run lint`, `npm run typecheck`, and `npm run test` before opening a PR, and update docs when behavior or architecture changes.
+Keep pull requests focused, run `corepack pnpm run lint`, `corepack pnpm run typecheck`, and `corepack pnpm run test` before opening a PR, and update docs when behavior or architecture changes.
 
 ## AI Editing Guardrails
 

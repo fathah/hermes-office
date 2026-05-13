@@ -93,7 +93,7 @@ export const buildPackagedSkillStatusEntry = (
 export const appendPackagedSkillsToMarketplace = (
   skills: SkillStatusEntry[],
 ): SkillStatusEntry[] => {
-  const presentKeys = new Set(skills.map((skill) => skill.skillKey.trim()));
+  const presentKeys = new Set(skills.map((skill) => (skill.skillKey ?? "").trim()));
   const additions = PACKAGED_SKILLS.filter(
     (skill) => !presentKeys.has(skill.skillKey),
   ).map(buildPackagedSkillStatusEntry);

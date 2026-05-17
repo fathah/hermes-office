@@ -21,16 +21,22 @@ import {
 import { removeSkillFromGateway } from "@/lib/skills/remove";
 import { installSkill, loadAgentSkillStatus, updateSkill } from "@/lib/skills/types";
 
-let restartBlockHookParams:
-  | {
-      block: MutationBlockState | null;
-      onTimeout: () => void;
-      onRestartComplete: (
-        block: MutationBlockState,
-        ctx: { isCancelled: () => boolean }
-      ) => void | Promise<void>;
-    }
-  | null = null;
+type RestartBlockHookParams = {
+  block: MutationBlockState | null;
+  onTimeout: () => void;
+  onRestartComplete: (
+    block: MutationBlockState,
+    ctx: { isCancelled: () => boolean }
+  ) => void | Promise<void>;
+};
+
+let restartBlockHookParams: RestartBlockHookParams | null = null;
+let restartBlockHookParamsLog: RestartBlockHookParams[] = [];
+
+const latestAwaitingRestartHookParams = () =>
+  [...restartBlockHookParamsLog]
+    .reverse()
+    .find((params) => params.block?.phase === "awaiting-restart") ?? null;
 
 vi.mock("@/features/agents/operations/useGatewayRestartBlock", () => ({
   useGatewayRestartBlock: (params: {
@@ -41,11 +47,13 @@ vi.mock("@/features/agents/operations/useGatewayRestartBlock", () => ({
       ctx: { isCancelled: () => boolean }
     ) => void | Promise<void>;
   }) => {
-    restartBlockHookParams = {
+    const nextParams = {
       block: params.block,
       onTimeout: params.onTimeout,
       onRestartComplete: params.onRestartComplete,
     };
+    restartBlockHookParams = nextParams;
+    restartBlockHookParamsLog.push(nextParams);
   },
 }));
 
@@ -195,7 +203,7 @@ const renderController = (overrides?: Partial<Parameters<typeof useAgentSettings
     return createElement("div", { "data-testid": "probe" }, "ok");
   };
 
-  render(
+  const { unmount } = render(
     createElement(Probe, {
       onValue: (next) => {
         valueRef.current = next;
@@ -216,6 +224,7 @@ const renderController = (overrides?: Partial<Parameters<typeof useAgentSettings
     loadAgents,
     refreshGatewayConfigSnapshot,
     enqueueConfigMutation,
+    unmount,
   };
 };
 
@@ -236,6 +245,7 @@ describe("useAgentSettingsMutationController", () => {
 
   beforeEach(() => {
     restartBlockHookParams = null;
+    restartBlockHookParamsLog = [];
     mockedDeleteAgentViaStudio.mockReset();
     mockedPerformCronCreateFlow.mockReset();
     mockedRunCronJobNow.mockReset();
@@ -410,43 +420,52 @@ describe("useAgentSettingsMutationController", () => {
     });
 
     await waitFor(() => {
-      expect(restartBlockHookParams?.block).not.toBeNull();
+      expect(latestAwaitingRestartHookParams()).not.toBeNull();
     });
 
-    const timeoutHookParams = restartBlockHookParams;
+    const timeoutHookParams = latestAwaitingRestartHookParams();
     expect(timeoutHookParams).not.toBeNull();
 
     await act(async () => {
       timeoutHookParams!.onTimeout();
     });
-    expect(ctx.setError).toHaveBeenCalledWith("Gateway restart timed out after renaming the agent.");
+    await waitFor(() => {
+      expect(ctx.setError).toHaveBeenCalledWith("Gateway restart timed out after renaming the agent.");
+      expect(ctx.getValue().restartingMutationBlock).toBeNull();
+    });
+
+    ctx.unmount();
+    restartBlockHookParams = null;
+    restartBlockHookParamsLog = [];
 
     mockedRunLifecycle.mockImplementation(async ({ deps }) => {
       deps.setQueuedBlock();
       deps.patchBlockAwaitingRestart({ phase: "awaiting-restart", sawDisconnect: false });
       return true;
     });
+    const restartCtx = renderController();
     await act(async () => {
-      await ctx.getValue().handleRenameAgent("agent-1", "Renamed Again");
+      await restartCtx.getValue().handleRenameAgent("agent-1", "Renamed Again");
     });
     await waitFor(() => {
-      expect(ctx.getValue().restartingMutationBlock?.phase).toBe("awaiting-restart");
+      expect(restartCtx.getValue().restartingMutationBlock?.phase).toBe("awaiting-restart");
+      expect(latestAwaitingRestartHookParams()).not.toBeNull();
     });
 
-    const restartHookParams = restartBlockHookParams;
+    const restartHookParams = latestAwaitingRestartHookParams();
     expect(restartHookParams?.onRestartComplete).toBeTypeOf("function");
-    expect(ctx.getValue().restartingMutationBlock?.phase).toBe("awaiting-restart");
+    expect(restartCtx.getValue().restartingMutationBlock?.phase).toBe("awaiting-restart");
 
     await act(async () => {
       await restartHookParams!.onRestartComplete(
-        ctx.getValue().restartingMutationBlock as MutationBlockState,
+        restartCtx.getValue().restartingMutationBlock as MutationBlockState,
         { isCancelled: () => false }
       );
     });
-    expect(ctx.loadAgents).toHaveBeenCalled();
-    expect(ctx.setMobilePaneChat).toHaveBeenCalled();
     await waitFor(() => {
-      expect(ctx.getValue().restartingMutationBlock).toBeNull();
+      expect(restartCtx.loadAgents).toHaveBeenCalled();
+      expect(restartCtx.setMobilePaneChat).toHaveBeenCalled();
+      expect(restartCtx.getValue().restartingMutationBlock).toBeNull();
     });
   });
 

@@ -27,6 +27,7 @@ type AgentsListResult = {
   agents: Array<{
     id: string;
     name?: string;
+    runtimeName?: string | null;
     identity?: {
       name?: string;
       theme?: string;
@@ -207,6 +208,7 @@ export async function hydrateAgentFleetFromGateway(params: {
           return {
             ...agent,
             name: identityName,
+            runtimeName: identityName,
             identity: {
               ...(agent.identity ?? {}),
               name: identityName,
@@ -231,6 +233,8 @@ export async function hydrateAgentFleetFromGateway(params: {
           return {
             ...agent,
             name: recoveredName,
+            runtimeName:
+              listedName && !isTemporarySkillAgentName(listedName) ? listedName : recoveredName,
             identity: {
               ...(agent.identity ?? {}),
               name: recoveredName,

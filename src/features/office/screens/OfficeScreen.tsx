@@ -160,6 +160,7 @@ import { HistoryPanel } from "@/features/office/components/panels/HistoryPanel";
 import { InboxPanel } from "@/features/office/components/panels/InboxPanel";
 import { KanbanDisabledPanel } from "@/features/office/components/panels/KanbanDisabledPanel";
 import { PlaybooksPanel } from "@/features/office/components/panels/PlaybooksPanel";
+import { OperationsPanel } from "@/features/office/components/panels/OperationsPanel";
 import { SkillsMarketplaceModal } from "@/features/office/components/panels/SkillsMarketplaceModal";
 import { TaskBoardPanel } from "@/features/office/components/panels/TaskBoardPanel";
 import { JukeboxPanel } from "@/features/spotify-jukebox/components/JukeboxPanel";
@@ -189,6 +190,7 @@ import {
   type VoiceSendPayload,
 } from "@/hooks/useVoiceRecorder";
 import { useVoiceReplyPlayback } from "@/hooks/useVoiceReplyPlayback";
+import { resolveAgentVoiceRequest } from "@/lib/voiceReply/agentVoices";
 import {
   buildOfficeAnimationState,
   clearOfficeAnimationTriggerHold,
@@ -955,6 +957,8 @@ export function OfficeScreen({
 }: OfficeScreenProps) {
   const searchParams = useSearchParams();
   const debugEnabled = searchParams.get("officeDebug") === "1";
+  const directOpsMode =
+    searchParams.get("hqOpen") === "1" || searchParams.get("hq") === "ops";
   const [settingsCoordinator] = useState(() =>
     createStudioSettingsCoordinator(),
   );
@@ -1120,7 +1124,10 @@ export function OfficeScreen({
   const activeFloorIdRef = useRef<FloorId>("lobby");
   const floorRosterCacheRef = useRef(floorRosterCache);
   const [gatewayModels, setGatewayModels] = useState<GatewayModelChoice[]>([]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    const value = searchParams.get("hqOpen")?.trim().toLowerCase();
+    return value === "1" || value === "true" || value === "yes";
+  });
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [kanbanInstallPromptOpen, setKanbanInstallPromptOpen] = useState(false);
   const [kanbanInstallProgress, setKanbanInstallProgress] = useState<{
@@ -1143,8 +1150,16 @@ export function OfficeScreen({
     const searchParams = new URL(window.location.href).searchParams;
     return searchParams.has("code");
   });
-  const [activeSidebarTab, setActiveSidebarTab] =
-    useState<HQSidebarTab>("inbox");
+  const [activeSidebarTab, setActiveSidebarTab] = useState<HQSidebarTab>(() => {
+    const tab = searchParams.get("hq")?.trim().toLowerCase();
+    return tab === "history" ||
+      tab === "kanban" ||
+      tab === "playbooks" ||
+      tab === "ops" ||
+      tab === "analytics"
+      ? tab
+      : "inbox";
+  });
   const pendingJukeboxCommandTimeoutsRef = useRef<
     Map<string, { requestKey: string; timeoutId: number }>
   >(new Map());
@@ -1303,11 +1318,18 @@ export function OfficeScreen({
   }, [state.agents]);
   useEffect(() => {
     const now = Date.now();
-    setDanceUntilByAgentId((previous) =>
-      Object.fromEntries(
+    setDanceUntilByAgentId((previous) => {
+      const next = Object.fromEntries(
         Object.entries(previous).filter(([, until]) => until > now),
-      ),
-    );
+      );
+      if (
+        Object.keys(previous).length === Object.keys(next).length &&
+        Object.keys(previous).every((key) => previous[key] === next[key])
+      ) {
+        return previous;
+      }
+      return next;
+    });
   }, [state.agents]);
   useEffect(() => {
     return () => {
@@ -1377,11 +1399,11 @@ export function OfficeScreen({
     stop: stopVoiceReplyPlayback,
   } = useVoiceReplyPlayback({
     enabled: voiceRepliesEnabled,
-    provider: voiceRepliesPreference.provider,
+    provider: "qwen3-tts",
     voiceId: voiceRepliesPreference.voiceId,
     speed: voiceRepliesPreference.speed,
   });
-  const showOnboardingWizard = showOnboarding || forceShowOnboarding;
+  const showOnboardingWizard = forceShowOnboarding || (showOnboarding && !directOpsMode);
   const handleOpenOnboarding = useCallback(() => {
     resetOnboarding();
     setCompanyCreatedSignal(0);
@@ -2720,6 +2742,18 @@ export function OfficeScreen({
     [requestAgentHistoryRefresh],
   );
 
+  const loadAgentsRef = useRef(loadAgents);
+  const requestAgentHistoryRefreshRef = useRef(requestAgentHistoryRefresh);
+  const refreshRecentTransportSessionHistoryRef = useRef(refreshRecentTransportSessionHistory);
+  const clientRef = useRef(client);
+
+  useEffect(() => {
+    loadAgentsRef.current = loadAgents;
+    requestAgentHistoryRefreshRef.current = requestAgentHistoryRefresh;
+    refreshRecentTransportSessionHistoryRef.current = refreshRecentTransportSessionHistory;
+    clientRef.current = client;
+  }, [client, loadAgents, refreshRecentTransportSessionHistory, requestAgentHistoryRefresh]);
+
   useEffect(() => {
     if (status !== "connected" || agentsLoaded) return;
     void loadAgents({ forceSettings: true });
@@ -2859,13 +2893,13 @@ export function OfficeScreen({
       },
       clearPendingLivePatch: () => {},
       loadSummarySnapshot: async () => {
-        await loadAgents({
+        await loadAgentsRef.current({
           minIntervalMs: 3_000,
           settingsMaxAgeMs: 60_000,
           silent: true,
         });
       },
-      requestHistoryRefresh: requestAgentHistoryRefresh,
+      requestHistoryRefresh: (params) => requestAgentHistoryRefreshRef.current(params),
       refreshHeartbeatLatestUpdate: () => {},
       bumpHeartbeatTick: () => {},
       setTimeout: (fn, delayMs) => window.setTimeout(fn, delayMs),
@@ -2875,22 +2909,13 @@ export function OfficeScreen({
       updateSpecialLatestUpdate: () => {},
     });
 
-    // Run reconciliation before subscribing to events so dedup keys are
-    // populated in the trigger state. This prevents stale gateway event
-    // replays from setting timed room holds on page load.
-    setOfficeTriggerState((previous) =>
-      reconcileOfficeAnimationTriggerState({
-        state: previous,
-        agents: stateRef.current.agents,
-      }),
-    );
-    const unsubscribeEvent = client.onEvent((event) => {
+    const unsubscribeEvent = clientRef.current.onEvent((event) => {
       lastGatewayActivityAtRef.current = Date.now();
       setOpenClawLogEntries((previous) => {
         const next = [...previous, formatOpenClawEventLogEntry(event)];
         return next.slice(-MAX_OPENCLAW_LOG_ENTRIES);
       });
-      refreshRecentTransportSessionHistory(event);
+      refreshRecentTransportSessionHistoryRef.current(event);
       setOfficeTriggerState((previous) =>
         reduceOfficeAnimationTriggerEvent({
           state: previous,
@@ -2920,8 +2945,8 @@ export function OfficeScreen({
       taskBoardEventHandlerRef.current(event);
       runtimeHandler.handleEvent(event);
     });
-    const unsubscribeGap = client.onGap(() => {
-      void loadAgents({
+    const unsubscribeGap = clientRef.current.onGap(() => {
+      void loadAgentsRef.current({
         minIntervalMs: 5_000,
         settingsMaxAgeMs: 30_000,
         silent: true,
@@ -2936,12 +2961,8 @@ export function OfficeScreen({
     };
   }, [
     agentsLoaded,
-    client,
     debugEnabled,
     dispatch,
-    loadAgents,
-    refreshRecentTransportSessionHistory,
-    requestAgentHistoryRefresh,
     status,
   ]);
 
@@ -2979,14 +3000,25 @@ export function OfficeScreen({
     };
   }, [agentsLoaded, loadAgents, status]);
 
+  const officeTriggerAgentKey = useMemo(
+    () =>
+      state.agents
+        .map((agent) => `${agent.agentId}:${agent.status}:${agent.runId ?? ""}:${agent.lastUserMessage ?? ""}`)
+        .join("|"),
+    [state.agents],
+  );
+
   useEffect(() => {
     setOfficeTriggerState((previous) =>
-      reconcileOfficeAnimationTriggerState({
-        state: previous,
-        agents: state.agents,
-      }),
+      {
+        const next = reconcileOfficeAnimationTriggerState({
+          state: previous,
+          agents: stateRef.current.agents,
+        });
+        return JSON.stringify(next) === JSON.stringify(previous) ? previous : next;
+      },
     );
-  }, [state.agents]);
+  }, [officeTriggerAgentKey]);
 
   useEffect(() => {
     setMarketplaceGymHoldByAgentId((previous) => {
@@ -3043,11 +3075,12 @@ export function OfficeScreen({
           {},
         );
         if (!cancelled) {
-          setGatewayModels(
-            buildGatewayModelChoices(
+          const nextModels = buildGatewayModelChoices(
               Array.isArray(result.models) ? result.models : [],
               null,
-            ),
+          );
+          setGatewayModels((current) =>
+            JSON.stringify(current) === JSON.stringify(nextModels) ? current : nextModels,
           );
         }
       } catch {
@@ -4158,12 +4191,19 @@ export function OfficeScreen({
     },
   });
 
-  useFinalizedAssistantReplyListener(state.agents, ({ text }) => {
+  useFinalizedAssistantReplyListener(state.agents, ({ agentId, text }) => {
     if (!voiceRepliesLoaded || !voiceRepliesEnabled) return;
+    const agentVoice = resolveAgentVoiceRequest(
+      agentId,
+      "qwen3-tts",
+      voiceRepliesPreference.voiceId,
+      voiceRepliesPreference.speed
+    );
     enqueueVoiceReply({
       text,
-      provider: voiceRepliesPreference.provider,
-      voiceId: voiceRepliesPreference.voiceId,
+      provider: "qwen3-tts",
+      voiceId: agentVoice.voiceId,
+      speed: agentVoice.speed,
     });
   });
 
@@ -4671,6 +4711,7 @@ export function OfficeScreen({
   }, [agentsLoaded, didAttemptGatewayConnect, shouldPromptForConnect, status]);
 
   const showGatewayLoadingOverlay =
+    !directOpsMode &&
     !agentsLoaded &&
     (!connectPromptReady ||
       (gatewayUrl.trim().length > 0 &&
@@ -4678,6 +4719,7 @@ export function OfficeScreen({
         ((!didAttemptGatewayConnect && showDelayedGatewayLoadingOverlay) ||
           (status === "connecting" && showDelayedGatewayLoadingOverlay))));
   const showGatewayConnectOverlay =
+    !directOpsMode &&
     connectPromptReady &&
     status === "disconnected" &&
     !agentsLoaded &&
@@ -4796,7 +4838,7 @@ export function OfficeScreen({
           onVoiceRepliesPreview={(voiceId, voiceName) => {
             void previewVoiceReply({
               text: `Hi, how can I help you? My name is ${voiceName}.`,
-              provider: voiceRepliesPreference.provider,
+              provider: "qwen3-tts",
               voiceId,
               speed: voiceRepliesSpeed,
             });
@@ -5105,6 +5147,7 @@ export function OfficeScreen({
               standup={standupController}
             />
           }
+          operationsPanel={<OperationsPanel client={client} status={status} />}
           analyticsPanel={
             <AnalyticsPanel
               client={client}

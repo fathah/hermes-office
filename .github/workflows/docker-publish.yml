@@ -14,7 +14,7 @@ env:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: boat-large
     permissions:
       contents: read
       packages: write

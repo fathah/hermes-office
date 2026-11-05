@@ -4,9 +4,10 @@
  * Uses localStorage so the wizard only shows once per browser.
  * The key is scoped to the Claw3D app to avoid collisions.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "claw3d:onboarding:completed";
+const COMPLETED_CHANGED_EVENT = "claw3d:onboarding:changed";
 
 const readCompleted = (): boolean => {
   if (typeof window === "undefined") return false;
@@ -30,6 +31,22 @@ const writeCompleted = (value: boolean): void => {
   }
 };
 
+const subscribeToCompleted = (onStoreChange: () => void): (() => void) => {
+  if (typeof window === "undefined") return () => {};
+  const notify = () => onStoreChange();
+  window.addEventListener("storage", notify);
+  window.addEventListener(COMPLETED_CHANGED_EVENT, notify);
+  return () => {
+    window.removeEventListener("storage", notify);
+    window.removeEventListener(COMPLETED_CHANGED_EVENT, notify);
+  };
+};
+
+const notifyCompletedChanged = (): void => {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(COMPLETED_CHANGED_EVENT));
+};
+
 export type OnboardingStateReturn = {
   /** Whether the wizard should be shown. */
   showOnboarding: boolean;
@@ -40,24 +57,20 @@ export type OnboardingStateReturn = {
 };
 
 export const useOnboardingState = (): OnboardingStateReturn => {
-  const [completed, setCompleted] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    setCompleted(readCompleted());
-  }, []);
+  const completed = useSyncExternalStore(subscribeToCompleted, readCompleted, () => false);
 
   const completeOnboarding = useCallback(() => {
-    setCompleted(true);
     writeCompleted(true);
+    notifyCompletedChanged();
   }, []);
 
   const resetOnboarding = useCallback(() => {
-    setCompleted(false);
     writeCompleted(false);
+    notifyCompletedChanged();
   }, []);
 
   return {
-    showOnboarding: completed === false,
+    showOnboarding: !completed,
     completeOnboarding,
     resetOnboarding,
   };

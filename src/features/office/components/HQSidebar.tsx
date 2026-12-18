@@ -65,12 +65,12 @@ export function HQSidebar({
   const boardLikeWidth = activeTab === "kanban";
 
   return (
-    <aside className="pointer-events-none fixed inset-y-0 right-0 z-20 flex justify-end">
+    <aside className="pointer-events-none fixed inset-y-0 right-0 z-20 flex max-h-[100dvh] justify-end">
       <div className="pointer-events-auto mt-14 flex shrink-0 flex-col items-end gap-1.5">
         <button
           type="button"
           onClick={onToggle}
-          className="rounded-l-md border border-r-0 border-cyan-500/30 bg-[#06090d]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-cyan-300 shadow-xl backdrop-blur transition-colors hover:border-cyan-400/50 hover:text-cyan-100"
+          className="min-w-11 rounded-l-md border border-r-0 border-cyan-500/30 bg-[#06090d]/90 px-2.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-cyan-300 shadow-xl backdrop-blur transition-colors hover:border-cyan-400/50 hover:text-cyan-100"
           aria-expanded={open}
           aria-label={open ? "Collapse headquarters sidebar" : "Open headquarters sidebar"}
         >
@@ -84,7 +84,7 @@ export function HQSidebar({
           onClick={() => {
             onOpenMarketplace();
           }}
-          className="rounded-l-md border border-r-0 border-fuchsia-500/25 bg-[#100611]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-fuchsia-300/80 shadow-xl backdrop-blur transition-colors hover:border-fuchsia-400/45 hover:text-fuchsia-100"
+          className="min-w-11 rounded-l-md border border-r-0 border-fuchsia-500/25 bg-[#100611]/90 px-2.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-fuchsia-300/80 shadow-xl backdrop-blur transition-colors hover:border-fuchsia-400/45 hover:text-fuchsia-100"
           aria-label="Open marketplace"
         >
           <span className="block leading-none [writing-mode:vertical-rl]">
@@ -100,7 +100,7 @@ export function HQSidebar({
               onToggle();
             }
           }}
-          className={`rounded-l-md border border-r-0 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] shadow-xl backdrop-blur transition-colors ${
+          className={`min-w-11 rounded-l-md border border-r-0 px-2.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] shadow-xl backdrop-blur transition-colors ${
             analyticsOnly
               ? "border-amber-400/50 bg-[#1a1206]/95 text-amber-200"
               : "border-amber-500/25 bg-[#120d06]/90 text-amber-300/80 hover:border-amber-400/45 hover:text-amber-100"
@@ -116,11 +116,13 @@ export function HQSidebar({
 
       {open ? (
         <div
-          className={`pointer-events-auto flex h-full flex-col border-l border-cyan-500/20 bg-black/85 shadow-2xl backdrop-blur ${
-            boardLikeWidth ? "w-[min(94vw,1180px)]" : "w-56"
+          className={`pointer-events-auto flex h-full min-h-0 flex-col border-l border-cyan-500/20 bg-black/90 pb-[env(safe-area-inset-bottom)] shadow-2xl backdrop-blur ${
+          boardLikeWidth
+            ? "w-[calc(100vw-2.75rem)] sm:w-[min(94vw,1180px)]"
+            : "w-[calc(100vw-2.75rem)] sm:w-56"
           }`}
         >
-          <div className="border-b border-cyan-500/15 px-4 py-3">
+          <div className="shrink-0 border-b border-cyan-500/15 px-4 py-3">
             <div className="font-mono text-[10px] font-semibold tracking-[0.32em] text-cyan-300/80">
               {analyticsOnly ? "ANALYTICS" : "HEADQUARTERS"}
             </div>
@@ -162,7 +164,7 @@ export function HQSidebar({
             <div
               role="tablist"
               aria-label="Headquarters panels"
-              className="grid grid-cols-4 border-b border-cyan-500/15"
+              className="grid shrink-0 grid-cols-4 border-b border-cyan-500/15"
             >
               {PRIMARY_TABS.map((tab) => {
                 const isActive = tab === activeTab;
@@ -176,7 +178,7 @@ export function HQSidebar({
                     aria-controls={`hq-panel-${tab}`}
                     id={`hq-tab-${tab}`}
                     onClick={() => onTabChange(tab)}
-                    className={`flex items-center justify-center gap-1 border-r border-cyan-500/10 px-2 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] transition-colors last:border-r-0 ${
+                    className={`flex min-h-11 items-center justify-center gap-1 border-r border-cyan-500/10 px-1 py-2.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors last:border-r-0 sm:px-2 sm:text-[11px] sm:tracking-[0.18em] ${
                       isActive
                         ? "bg-cyan-500/10 text-cyan-100"
                         : "text-white/45 hover:bg-white/5 hover:text-white/80"

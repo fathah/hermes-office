@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import {
@@ -14,6 +14,37 @@ import {
 import type { FloorRosterState } from "@/lib/office/floorRoster";
 
 const DIRECTORY_COLLAPSED_STORAGE_KEY = "claw3d.officeFloorNav.directoryCollapsed";
+const DIRECTORY_PREFERENCE_EVENT = "claw3d-office-floor-nav-preference-change";
+const MOBILE_VIEWPORT_QUERY = "(max-width: 639px)";
+
+const subscribeToDirectoryPreference = (onChange: () => void) => {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DIRECTORY_COLLAPSED_STORAGE_KEY || event.key === null) onChange();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(DIRECTORY_PREFERENCE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(DIRECTORY_PREFERENCE_EVENT, onChange);
+  };
+};
+
+const getDirectoryPreference = (): boolean | null => {
+  try {
+    const stored = window.localStorage.getItem(DIRECTORY_COLLAPSED_STORAGE_KEY);
+    return stored === null ? null : stored === "true";
+  } catch {
+    return null;
+  }
+};
+
+const subscribeToMobileViewport = (onChange: () => void) => {
+  if (typeof window === "undefined") return () => {};
+  const query = window.matchMedia(MOBILE_VIEWPORT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
 
 type OfficeFloorNavProps = {
   activeFloorId: FloorId;
@@ -52,7 +83,7 @@ const renderFloorButton = (params: {
       onClick={() => onSelectFloor(floor.id)}
       disabled={!floor.enabled}
       className={[
-        "w-full rounded-xl border px-3 py-2 text-left transition-colors",
+        "min-h-11 w-full rounded-xl border px-3 py-2 text-left transition-colors",
         active
           ? "border-cyan-400/45 bg-cyan-950/40 shadow-[0_0_0_1px_rgba(34,211,238,0.16)]"
           : "border-white/10 bg-black/45 hover:border-white/25 hover:bg-black/55",
@@ -111,34 +142,32 @@ export function OfficeFloorNav({
     OFFICE_FLOORS.find((floor) => floor.id === displayActiveFloorId) ?? OFFICE_FLOORS[0];
   const activeRoster = floorRosterCache[activeFloor.id];
 
-  const [directoryCollapsed, setDirectoryCollapsed] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const stored = window.localStorage.getItem(DIRECTORY_COLLAPSED_STORAGE_KEY);
-      if (stored === "true") setDirectoryCollapsed(true);
-    } catch {
-      // localStorage may be unavailable (private mode, SSR, etc.); ignore.
-    }
-  }, []);
+  const storedPreference = useSyncExternalStore(
+    subscribeToDirectoryPreference,
+    getDirectoryPreference,
+    () => null,
+  );
+  const isMobile = useSyncExternalStore(
+    subscribeToMobileViewport,
+    () => window.matchMedia(MOBILE_VIEWPORT_QUERY).matches,
+    () => false,
+  );
+  const [sessionPreference, setSessionPreference] = useState<boolean | null>(null);
+  const directoryCollapsed = sessionPreference ?? storedPreference ?? isMobile;
 
   const toggleDirectoryCollapsed = () => {
-    setDirectoryCollapsed((current) => {
-      const next = !current;
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(DIRECTORY_COLLAPSED_STORAGE_KEY, String(next));
-        } catch {
-          // Persist is best-effort; collapsed state still works for the session.
-        }
-      }
-      return next;
-    });
+    const next = !directoryCollapsed;
+    try {
+      window.localStorage.setItem(DIRECTORY_COLLAPSED_STORAGE_KEY, String(next));
+      setSessionPreference(null);
+      window.dispatchEvent(new Event(DIRECTORY_PREFERENCE_EVENT));
+    } catch {
+      setSessionPreference(next);
+    }
   };
 
   return (
-    <aside className="pointer-events-none fixed left-4 top-24 z-40 flex w-[240px] max-w-[calc(100vw-2rem)] flex-col gap-3">
+    <aside className="pointer-events-none fixed left-2 top-20 z-40 flex w-[min(240px,calc(100vw-1rem))] flex-col gap-2 sm:left-4 sm:top-24 sm:w-[240px] sm:gap-3">
       <section className="pointer-events-auto rounded-2xl border border-amber-400/20 bg-black/78 p-3 shadow-2xl backdrop-blur">
         <button
           type="button"
@@ -158,11 +187,14 @@ export function OfficeFloorNav({
           )}
         </button>
         {!directoryCollapsed ? (
-          <div id="office-floor-directory-body">
+          <div
+            id="office-floor-directory-body"
+            className="max-h-[min(60dvh,34rem)] overflow-y-auto overscroll-contain pr-1"
+          >
             <div className="mt-3 flex items-center gap-2">
               <button
                 type="button"
-                className="rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
+                className="min-h-10 flex-1 rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
                 onClick={() => onSelectFloor(getAdjacentEnabledOfficeFloorId(activeFloor.id, -1))}
                 aria-label="Switch to previous enabled floor"
               >
@@ -170,7 +202,7 @@ export function OfficeFloorNav({
               </button>
               <button
                 type="button"
-                className="rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
+                className="min-h-10 flex-1 rounded border border-amber-500/20 px-2 py-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber-100/80 transition-colors hover:border-amber-400/45 hover:text-amber-50"
                 onClick={() => onSelectFloor(getAdjacentEnabledOfficeFloorId(activeFloor.id, 1))}
                 aria-label="Switch to next enabled floor"
               >

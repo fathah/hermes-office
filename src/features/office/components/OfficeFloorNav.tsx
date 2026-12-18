@@ -138,12 +138,15 @@ export function OfficeFloorNav({
   };
 
   return (
-    <aside className="pointer-events-none fixed left-4 top-24 z-40 flex w-[240px] max-w-[calc(100vw-2rem)] flex-col gap-3">
+    <aside
+      aria-label="Office floor navigation"
+      className="pointer-events-none fixed left-3 top-20 z-40 flex max-h-[calc(100dvh-6rem)] w-[min(15rem,calc(100vw-1.5rem))] flex-col gap-2 overflow-y-auto overscroll-contain sm:left-4 sm:top-24 sm:w-60 sm:gap-3"
+    >
       <section className="pointer-events-auto rounded-2xl border border-amber-400/20 bg-black/78 p-3 shadow-2xl backdrop-blur">
         <button
           type="button"
           onClick={toggleDirectoryCollapsed}
-          className="flex w-full items-center justify-between gap-2 rounded font-mono text-[10px] uppercase tracking-[0.18em] text-amber-200/70 transition-colors hover:text-amber-100"
+          className="flex min-h-9 w-full items-center justify-between gap-2 rounded font-mono text-[10px] uppercase tracking-[0.18em] text-amber-200/70 transition-colors hover:text-amber-100"
           aria-expanded={!directoryCollapsed}
           aria-controls="office-floor-directory-body"
           aria-label={

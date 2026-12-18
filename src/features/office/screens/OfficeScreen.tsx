@@ -4728,8 +4728,8 @@ export function OfficeScreen({
         </div>
       ) : null}
       {showGatewayConnectOverlay ? (
-        <div className="pointer-events-auto absolute inset-0 z-50 flex items-start justify-center bg-[#120a05]/76 px-4 py-10">
-          <div className="w-full max-w-[860px] rounded-2xl border border-amber-900/55 bg-[#120a05]/98 p-3 shadow-2xl">
+        <div className="pointer-events-auto absolute inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-[#120a05]/76 px-3 py-3 sm:px-4 sm:py-8">
+          <div className="w-full max-w-[860px] rounded-2xl border border-amber-900/55 bg-[#120a05]/98 p-2 shadow-2xl sm:p-3">
             <GatewayConnectScreen
               gatewayUrl={gatewayUrl}
               token={token}
@@ -5385,23 +5385,28 @@ export function OfficeScreen({
       ) : null}
 
       <div
-        className={`fixed bottom-3 z-30 flex flex-col items-end gap-2 ${sidebarOpen ? "right-84" : "right-3"} ${
+        className={`fixed bottom-3 z-30 flex flex-col items-end gap-2 right-3 ${
+          sidebarOpen ? "lg:right-[236px] xl:right-84" : ""
+        } ${
           debugEnabled ? "hidden" : ""
         }`}
       >
         {chatOpen && (
           <div
+            role="region"
+            aria-label="Agent chat panel"
+            data-testid="office-chat-panel"
             className="flex overflow-hidden rounded border border-white/10 bg-[#0e0a04] shadow-2xl"
             style={{
               width: chatRosterCollapsed
                 ? "min(680px, calc(100vw - 1.5rem))"
                 : "min(780px, calc(100vw - 1.5rem))",
-              height: "min(560px, calc(100vh - 5.5rem))",
+              height: "min(560px, calc(100dvh - 5.5rem))",
             }}
           >
             <div
               className={`flex shrink-0 flex-col border-r border-white/10 transition-[width] ${
-                chatRosterCollapsed ? "w-12" : "w-52"
+                chatRosterCollapsed ? "w-12" : "w-36 sm:w-52"
               }`}
             >
               <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
@@ -5621,7 +5626,7 @@ export function OfficeScreen({
         <button
           type="button"
           onClick={() => setChatOpen((prev) => !prev)}
-          className="flex items-center gap-1.5 rounded border border-amber-700/50 bg-[#0e0a04]/90 px-3 py-1.5 font-mono text-[11px] font-medium tracking-wider text-amber-500/80 shadow-lg backdrop-blur transition-colors hover:border-amber-600/70 hover:text-amber-400"
+          className="flex min-h-10 items-center gap-1.5 rounded border border-amber-700/50 bg-[#0e0a04]/90 px-3 py-1.5 font-mono text-[11px] font-medium tracking-wider text-amber-500/80 shadow-lg backdrop-blur transition-colors hover:border-amber-600/70 hover:text-amber-400"
         >
           {chatOpen ? (
             <>

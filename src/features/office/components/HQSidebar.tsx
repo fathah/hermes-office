@@ -65,12 +65,15 @@ export function HQSidebar({
   const boardLikeWidth = activeTab === "kanban";
 
   return (
-    <aside className="pointer-events-none fixed inset-y-0 right-0 z-20 flex justify-end">
-      <div className="pointer-events-auto mt-14 flex shrink-0 flex-col items-end gap-1.5">
+    <aside
+      aria-label="Headquarters sidebar"
+      className="pointer-events-none fixed inset-y-0 right-0 z-20 flex justify-end"
+    >
+      <div className="pointer-events-auto mt-14 flex h-[calc(100dvh-3.5rem)] min-h-0 shrink-0 flex-col items-end gap-1.5">
         <button
           type="button"
           onClick={onToggle}
-          className="rounded-l-md border border-r-0 border-cyan-500/30 bg-[#06090d]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-cyan-300 shadow-xl backdrop-blur transition-colors hover:border-cyan-400/50 hover:text-cyan-100"
+          className="min-h-11 min-w-9 rounded-l-md border border-r-0 border-cyan-500/30 bg-[#06090d]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-cyan-300 shadow-xl backdrop-blur transition-colors hover:border-cyan-400/50 hover:text-cyan-100"
           aria-expanded={open}
           aria-label={open ? "Collapse headquarters sidebar" : "Open headquarters sidebar"}
         >
@@ -84,7 +87,7 @@ export function HQSidebar({
           onClick={() => {
             onOpenMarketplace();
           }}
-          className="rounded-l-md border border-r-0 border-fuchsia-500/25 bg-[#100611]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-fuchsia-300/80 shadow-xl backdrop-blur transition-colors hover:border-fuchsia-400/45 hover:text-fuchsia-100"
+          className="min-h-11 min-w-9 rounded-l-md border border-r-0 border-fuchsia-500/25 bg-[#100611]/90 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] text-fuchsia-300/80 shadow-xl backdrop-blur transition-colors hover:border-fuchsia-400/45 hover:text-fuchsia-100"
           aria-label="Open marketplace"
         >
           <span className="block leading-none [writing-mode:vertical-rl]">
@@ -100,7 +103,7 @@ export function HQSidebar({
               onToggle();
             }
           }}
-          className={`rounded-l-md border border-r-0 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] shadow-xl backdrop-blur transition-colors ${
+          className={`min-h-11 min-w-9 rounded-l-md border border-r-0 px-1.5 py-2.5 font-mono text-[10px] font-semibold tracking-[0.2em] shadow-xl backdrop-blur transition-colors ${
             analyticsOnly
               ? "border-amber-400/50 bg-[#1a1206]/95 text-amber-200"
               : "border-amber-500/25 bg-[#120d06]/90 text-amber-300/80 hover:border-amber-400/45 hover:text-amber-100"
@@ -116,12 +119,17 @@ export function HQSidebar({
 
       {open ? (
         <div
-          className={`pointer-events-auto flex h-full flex-col border-l border-cyan-500/20 bg-black/85 shadow-2xl backdrop-blur ${
-            boardLikeWidth ? "w-[min(94vw,1180px)]" : "w-56"
+          className={`pointer-events-auto flex min-h-0 flex-1 flex-col border-l border-cyan-500/20 bg-black/85 shadow-2xl backdrop-blur ${
+            boardLikeWidth
+              ? "w-[min(1180px,calc(100vw-3.5rem))]"
+              : "w-[min(20rem,calc(100vw-3.5rem))] sm:w-56"
           }`}
         >
           <div className="border-b border-cyan-500/15 px-4 py-3">
-            <div className="font-mono text-[10px] font-semibold tracking-[0.32em] text-cyan-300/80">
+            <div
+              id={analyticsOnly ? "hq-analytics-label" : undefined}
+              className="font-mono text-[10px] font-semibold tracking-[0.32em] text-cyan-300/80"
+            >
               {analyticsOnly ? "ANALYTICS" : "HEADQUARTERS"}
             </div>
             <div className="mt-1 font-mono text-[11px] text-white/45">
@@ -176,13 +184,13 @@ export function HQSidebar({
                     aria-controls={`hq-panel-${tab}`}
                     id={`hq-tab-${tab}`}
                     onClick={() => onTabChange(tab)}
-                    className={`flex items-center justify-center gap-1 border-r border-cyan-500/10 px-2 py-2.5 font-mono text-[11px] uppercase tracking-[0.18em] transition-colors last:border-r-0 ${
+                    className={`flex min-w-0 items-center justify-center gap-1 border-r border-cyan-500/10 px-1 py-2.5 font-mono text-[9px] uppercase tracking-[0.08em] transition-colors last:border-r-0 sm:px-2 sm:text-[11px] sm:tracking-[0.18em] ${
                       isActive
                         ? "bg-cyan-500/10 text-cyan-100"
                         : "text-white/45 hover:bg-white/5 hover:text-white/80"
                     }`}
                   >
-                    <span>{TAB_LABELS[tab]}</span>
+                    <span className="truncate">{TAB_LABELS[tab]}</span>
                     {showBadge ? (
                       <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] text-cyan-300" aria-label={`${inboxCount} unread`}>
                         {inboxCount}
@@ -197,7 +205,7 @@ export function HQSidebar({
           <div
             role="tabpanel"
             id={`hq-panel-${activeTab}`}
-            aria-labelledby={`hq-tab-${activeTab}`}
+            aria-labelledby={analyticsOnly ? "hq-analytics-label" : `hq-tab-${activeTab}`}
             className="min-h-0 flex-1 overflow-hidden"
           >
             {activePanel}

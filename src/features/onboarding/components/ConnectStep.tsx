@@ -58,7 +58,7 @@ export const ConnectStep = ({
             Gateway URL
           </span>
           <input
-            className="h-9 rounded-md border border-white/10 bg-white/5 px-3 font-mono text-sm text-white outline-none placeholder:text-white/30 focus:border-amber-400/50"
+            className="h-11 rounded-md border border-white/10 bg-white/5 px-3 font-mono text-sm text-white outline-none placeholder:text-white/30 focus:border-amber-400/50"
             type="text"
             value={gatewayUrl}
             onChange={(e) => onGatewayUrlChange(e.target.value)}
@@ -73,7 +73,7 @@ export const ConnectStep = ({
           </span>
           <div className="relative">
             <input
-              className="h-9 w-full rounded-md border border-white/10 bg-white/5 px-3 pr-9 font-mono text-sm text-white outline-none placeholder:text-white/30 focus:border-amber-400/50"
+              className="h-11 w-full rounded-md border border-white/10 bg-white/5 px-3 pr-11 font-mono text-sm text-white outline-none placeholder:text-white/30 focus:border-amber-400/50"
               type={showToken ? "text" : "password"}
               value={token}
               onChange={(e) => onTokenChange(e.target.value)}
@@ -82,7 +82,7 @@ export const ConnectStep = ({
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-1 my-auto flex h-7 w-7 items-center justify-center rounded text-white/50 hover:text-white"
+              className="absolute inset-y-0 right-1 my-auto flex h-9 w-9 items-center justify-center rounded text-white/50 hover:text-white"
               onClick={() => setShowToken((prev) => !prev)}
               aria-label={showToken ? "Hide token" : "Show token"}
             >
@@ -97,7 +97,7 @@ export const ConnectStep = ({
 
         <button
           type="button"
-          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-amber-500 px-4 text-xs font-semibold text-[#1a1206] transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-amber-500 px-4 text-xs font-semibold text-[#1a1206] transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={onConnect}
           disabled={connecting || !gatewayUrl.trim()}
         >

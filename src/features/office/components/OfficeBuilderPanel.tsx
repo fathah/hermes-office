@@ -75,40 +75,44 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
   );
 
   return (
-    <div className="flex h-full w-full gap-3">
-      <aside className="ui-panel w-72 shrink-0 overflow-y-auto p-3">
+    <div className="flex h-full min-h-0 w-full flex-col gap-3 md:flex-row">
+      <aside
+        role="complementary"
+        aria-label="Office builder controls"
+        className="ui-panel max-h-[42dvh] w-full shrink-0 overflow-y-auto p-3 md:max-h-none md:w-72"
+      >
         <div className="font-mono text-[11px] text-muted-foreground">builder controls</div>
-        <div className="mt-3 flex flex-col gap-2">
-          <button type="button" className="ui-btn-secondary px-2 py-1 text-left text-xs" onClick={store.undo}>
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-1">
+          <button type="button" className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs" onClick={store.undo}>
             undo
           </button>
-          <button type="button" className="ui-btn-secondary px-2 py-1 text-left text-xs" onClick={store.redo}>
+          <button type="button" className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs" onClick={store.redo}>
             redo
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() => store.rotateSelected(90)}
           >
             rotate selected
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() => store.flipSelected("x")}
           >
             flip selected x
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() => store.flipSelected("y")}
           >
             flip selected y
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() =>
               store.addLight({
                 id: nextId("light"),
@@ -126,7 +130,7 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() =>
               store.addEmitter({
                 id: nextId("emitter"),
@@ -142,7 +146,7 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
           </button>
           <button
             type="button"
-            className="ui-btn-secondary px-2 py-1 text-left text-xs"
+            className="ui-btn-secondary min-h-10 px-2 py-1 text-left text-xs"
             onClick={() =>
               store.addInteractionPoint({
                 id: nextId("interaction"),
@@ -155,10 +159,10 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
           >
             add interaction point
           </button>
-          <button type="button" className="ui-btn-primary px-2 py-1 text-left text-xs" onClick={saveVersion}>
+          <button type="button" className="ui-btn-primary min-h-10 px-2 py-1 text-left text-xs" onClick={saveVersion}>
             save version
           </button>
-          <button type="button" className="ui-btn-primary px-2 py-1 text-left text-xs" onClick={publishLatest}>
+          <button type="button" className="ui-btn-primary min-h-10 px-2 py-1 text-left text-xs" onClick={publishLatest}>
             publish active
           </button>
         </div>
@@ -196,9 +200,17 @@ export function OfficeBuilderPanel({ initialMap, workspaceId, officeId }: Office
           </div>
         </div>
         <div className="mt-4 text-xs text-muted-foreground">selected {selectedIds.length}</div>
-        {message ? <div className="mt-2 text-xs text-muted-foreground">{message}</div> : null}
+        {message ? (
+          <div className="mt-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+            {message}
+          </div>
+        ) : null}
       </aside>
-      <div className="ui-panel min-h-0 flex-1 overflow-hidden p-2">
+      <div
+        role="region"
+        aria-label="Office builder canvas"
+        className="ui-panel min-h-[12rem] min-w-0 flex-1 overflow-hidden p-2"
+      >
         <OfficePhaserCanvas
           mode="builder"
           map={store.map}
